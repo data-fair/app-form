@@ -163,3 +163,39 @@ test('a required attachment field requires the __file input that replaces it', (
   expect(schema.allOf?.map(s => [s.title, s.required])).toEqual([['Média', ['__file']]])
   expect(schema.required).toEqual(['nom'])
 })
+
+const conditionalSchema: VJSFSchema = {
+  type: 'object',
+  required: ['precision'],
+  properties: {
+    type_lieu: { type: 'string', title: 'Type de lieu', 'x-group': 'Lieu' },
+    precision: { type: 'string', title: 'Précision', 'x-group': 'Lieu' }
+  }
+}
+
+test('applies conditional fields and keeps hidden required fields optional', () => {
+  const { schema, requiredKeys } = buildSchema(conditionalSchema, {
+    layout: 'sections',
+    conditionalFields: [{ field: 'precision', dependsOn: ['type_lieu'] }]
+  })
+  // the original requirement is kept for the submit check, removed from vjsf validation
+  expect(requiredKeys).toEqual(['precision'])
+  expect(schema.required).toBeUndefined()
+  const precision = schema.allOf?.[0].properties?.precision
+  expect(precision?.layout).toMatchObject({ if: expect.stringContaining('parent.data["type_lieu"]') })
+  expect(schema.allOf?.[0].properties?.type_lieu.layout).toBeUndefined()
+})
+
+test('combines several conditions on the same field as OR', () => {
+  const { schema } = buildSchema(conditionalSchema, {
+    layout: 'none',
+    conditionalFields: [
+      { field: 'precision', dependsOn: ['type_lieu'] },
+      { field: 'precision', dependsOn: ['autre'] }
+    ]
+  })
+  const layout = schema.properties?.precision.layout as { if: string }
+  expect(layout.if).toContain('parent.data["type_lieu"]')
+  expect(layout.if).toContain(' || ')
+  expect(layout.if).toContain('parent.data["autre"]')
+})

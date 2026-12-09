@@ -1,19 +1,24 @@
-import type { AppConfig, DatasetConfig, VJSFProperty, VJSFSchema } from '@/types'
+import type { AppConfig, ConditionalField, DatasetConfig, VJSFProperty, VJSFSchema } from '@/types'
+import { conditionExpression } from '@/utils/conditional-fields'
 
 export interface BuildSchemaOptions {
   layout?: AppConfig['layout']
   groups?: AppConfig['groups']
   attachmentsAsImage?: DatasetConfig['attachmentsAsImage']
+  conditionalFields?: ConditionalField[]
 }
 
 export interface BuiltSchema {
   schema: VJSFSchema
   attachmentKey: string | null
+  /** Required keys of the displayed fields, before conditional fields are made optional. */
+  requiredKeys: string[]
 }
 
 export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {}): BuiltSchema {
   const schema: VJSFSchema = JSON.parse(JSON.stringify(source))
   const { layout = 'sections', groups = 'all', attachmentsAsImage } = options
+  const conditionalFields = options.conditionalFields ?? []
 
   // The attachment field is identified before the title fallback: otherwise the
   // default « Image / Document numérique attaché » branch is unreachable.
@@ -49,6 +54,35 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
     // otherwise the error targets a property no field renders
     if (schema.required?.includes(attachmentKey)) {
       schema.required = schema.required.map(key => key === attachmentKey ? '__file' : key)
+    }
+  }
+
+  // Required keys of the displayed fields, captured before conditional fields are
+  // made optional: they become required again while they are visible.
+  const requiredKeys = (schema.required ?? []).filter(key => !!schema.properties?.[key])
+
+  // Several entries for the same field are several ways to display it (OR).
+  const conditionsByField = new Map<string, string[]>()
+  for (const conditional of conditionalFields) {
+    if (!conditional?.field || !conditional.dependsOn?.length) continue
+    const expressions = conditionsByField.get(conditional.field) ?? []
+    expressions.push(conditionExpression(conditional.dependsOn))
+    conditionsByField.set(conditional.field, expressions)
+  }
+  for (const [field, expressions] of conditionsByField) {
+    const prop = schema.properties?.[field]
+    if (!prop) continue
+    const condition = expressions.length > 1 ? `(${expressions.join(') || (')})` : expressions[0]
+    if (typeof prop.layout === 'string') {
+      prop.layout = { comp: prop.layout, if: condition }
+    } else if (Array.isArray(prop.layout)) {
+      prop.layout = { children: prop.layout, if: condition }
+    } else {
+      prop.layout = { ...prop.layout, if: condition }
+    }
+    // A hidden field must stay optional: otherwise VJSF blocks submit with no visible error.
+    if (schema.required) {
+      schema.required = schema.required.filter(key => key !== field)
     }
   }
 
@@ -98,5 +132,5 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
     }
   }
 
-  return { schema, attachmentKey }
+  return { schema, attachmentKey, requiredKeys }
 }

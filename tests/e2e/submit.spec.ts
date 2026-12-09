@@ -10,7 +10,7 @@ const formSchema = {
   }
 }
 
-function formApplication (exposedUrl = 'http://localhost/data-fair/app/test-form') {
+function formApplication (exposedUrl = 'http://localhost/data-fair/app/test-form', extra: Record<string, unknown> = {}) {
   const application = buildApplication({
     datasets: [{
       id: 'ds1',
@@ -24,16 +24,17 @@ function formApplication (exposedUrl = 'http://localhost/data-fair/app/test-form
     layout: 'sections',
     groups: 'all',
     variant: 'outlined',
-    submitMessage: 'Merci pour votre participation !'
+    submitMessage: 'Merci pour votre participation !',
+    ...extra
   })
   application.exposedUrl = exposedUrl
   return application
 }
 
-async function mockDatasetRoutes (page: Page) {
+async function mockDatasetRoutes (page: Page, schema: unknown = formSchema) {
   await page.route('**/safe-schema**', route => route.fulfill({
     contentType: 'application/schema+json',
-    body: JSON.stringify(formSchema)
+    body: JSON.stringify(schema)
   }))
   await page.route('**/lines', route => route.fulfill({ status: 201 }))
 }
@@ -172,4 +173,37 @@ test.describe('schema loading error', () => {
 
     await expect(page.getByText('Erreur lors du chargement du formulaire')).toBeVisible({ timeout: 30_000 })
   })
+})
+
+const conditionalFormSchema = {
+  type: 'object',
+  required: ['precision'],
+  properties: {
+    type_lieu: { type: 'string', title: 'Type de lieu', 'x-group': 'Lieu' },
+    precision: { type: 'string', title: 'Précision', 'x-group': 'Lieu' }
+  }
+}
+
+test('shows a conditional field only once its dependencies are filled, and validates it when visible', async ({ page }) => {
+  await mockDatasetRoutes(page, conditionalFormSchema)
+  await gotoApp(page, formApplication('http://localhost/data-fair/app/test-form', {
+    conditionalFields: [{ field: 'precision', dependsOn: ['type_lieu'] }]
+  }))
+
+  const typeInput = page.getByLabel('Type de lieu')
+  await expect(typeInput).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByLabel('Précision')).toHaveCount(0)
+  // The hidden field is still required in the dataset: it must not block the form
+  await expect(page.getByRole('button', { name: 'Envoyer' })).toBeEnabled()
+
+  await typeInput.fill('Autre')
+  await expect(page.getByLabel('Précision')).toBeVisible()
+
+  // Required in the dataset: visible and empty, submit is blocked with a message
+  await page.getByRole('button', { name: 'Envoyer' }).click()
+  await expect(page.getByText('Le champ « Précision » est obligatoire.')).toBeVisible()
+
+  // Hidden again when the dependency is emptied
+  await typeInput.fill('')
+  await expect(page.getByLabel('Précision')).toHaveCount(0)
 })

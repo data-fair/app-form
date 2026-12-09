@@ -88,6 +88,48 @@
           ],
           "layout": { "cols": { "xs": 12, "sm": 6 } }
         },
+        "conditionalFields": {
+          "title": "Affichage conditionnel",
+          "description": "Un champ ne s'affiche que lorsque les champs dont il dépend sont renseignés. Un champ masqué n'est pas vidé : une valeur déjà saisie reste envoyée. Un champ requis ne devient obligatoire que lorsqu'il est visible (contrôle à l'envoi).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "field",
+              "dependsOn"
+            ],
+            "properties": {
+              "field": {
+                "title": "Champ à afficher conditionnellement",
+                "type": "string",
+                "layout": {
+                  "getItems": {
+                    "url": "${rootData.datasets[0].href}/schema?calculated=false",
+                    "itemKey": "data.key",
+                    "itemTitle": "data.label"
+                  }
+                }
+              },
+              "dependsOn": {
+                "title": "Affiché si ces champs sont renseignés",
+                "description": "Un champ vide, nul ou une liste vide est considéré comme non renseigné.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                },
+                "layout": {
+                  "getItems": {
+                    "url": "${rootData.datasets[0].href}/schema?calculated=false",
+                    "itemKey": "data.key",
+                    "itemTitle": "data.label"
+                  }
+                }
+              }
+            }
+          }
+        },
         "variant": {
           "title": "Style des éléments",
           "description": "Style Vuetify appliqué aux champs de saisie du formulaire.",

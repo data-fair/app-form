@@ -6,7 +6,7 @@ export interface VJSFProperty {
   title?: string
   type?: string | string[]
   description?: string
-  layout?: string
+  layout?: string | Record<string, unknown> | unknown[]
   readOnly?: boolean
   'x-extension'?: boolean
   'x-concept'?: { id?: string; title?: string; primary?: boolean }
@@ -49,12 +49,15 @@ export interface DatasetConfig {
   [key: string]: unknown
 }
 
+export type ConditionalField = NonNullable<Config['conditionalFields']>[number]
+
 export interface AppConfig {
   datasets?: DatasetConfig[]
   density?: Config['density']
   layout?: Config['layout']
   variant?: Config['variant']
   groups?: Config['groups']
+  conditionalFields?: Config['conditionalFields']
   submitMessage?: string
   [key: string]: unknown
 }
