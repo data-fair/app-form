@@ -3,7 +3,7 @@ import { conditionExpression } from '@/utils/conditional-fields'
 
 export interface BuildSchemaOptions {
   layout?: AppConfig['layout']
-  groups?: AppConfig['groups']
+  groups?: 'all' | 'none'
   attachmentsAsImage?: DatasetConfig['attachmentsAsImage']
   conditionalFields?: ConditionalField[]
 }
@@ -29,6 +29,14 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
     const v = value as VJSFProperty
     if (!v.title) v.title = key
   })
+
+  // vjsf 4 no longer understands the data-fair x-display keyword: a long text column
+  // (or a markdown column used as input) would render as a single-line text field.
+  for (const prop of Object.values(schema.properties ?? {}) as VJSFProperty[]) {
+    if ((prop['x-display'] === 'textarea' || prop['x-display'] === 'markdown') && !prop.readOnly) {
+      prop.layout = { comp: 'textarea' }
+    }
+  }
 
   // A closed list of allowed values is declared with x-labelsRestricted (x-labels maps each allowed
   // value to its label). The safe schema served by data-fair withholds the enums, but it keeps these

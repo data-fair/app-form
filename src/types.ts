@@ -46,17 +46,40 @@ export interface DatasetConfig {
   applicationKeyPermissions?: { operations?: string[] }
   attachmentsAsImage?: boolean
   finalizedAt?: string
+  managedFields?: string[]
   [key: string]: unknown
+}
+
+export type FormFieldType = 'text' | 'textarea' | 'number' | 'integer' | 'boolean' | 'date' | 'datetime' | 'select' | 'attachment'
+
+export interface FormChoice {
+  value: string
+  label: string
+}
+
+export interface FormField {
+  key?: string
+  title: string
+  type: FormFieldType
+  description?: string
+  required?: boolean
+  choices?: FormChoice[]
+}
+
+export interface FieldGroup {
+  title: string
+  fields: FormField[]
 }
 
 export type ConditionalField = NonNullable<Config['conditionalFields']>[number]
 
 export interface AppConfig {
   datasets?: DatasetConfig[]
+  datasetTitle?: string
+  groups?: FieldGroup[]
   density?: Config['density']
   layout?: Config['layout']
   variant?: Config['variant']
-  groups?: Config['groups']
   conditionalFields?: Config['conditionalFields']
   submitMessage?: string
   [key: string]: unknown

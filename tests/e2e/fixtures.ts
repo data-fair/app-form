@@ -75,7 +75,7 @@ async function mockSimpleDirectory (page: Page) {
   }))
 }
 
-export async function gotoApp (page: Page, application: unknown) {
+export async function gotoApp (page: Page, application: unknown, path = '/app/') {
   await mockSimpleDirectory(page)
   await page.addInitScript((app) => {
     Object.defineProperty(window, 'APPLICATION', {
@@ -84,5 +84,5 @@ export async function gotoApp (page: Page, application: unknown) {
       configurable: true
     })
   }, application)
-  await page.goto('/app/')
+  await page.goto(path)
 }

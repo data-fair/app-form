@@ -21,11 +21,17 @@ const session = useSession()
 const { sendUiNotif } = useUiNotif()
 const { token, tokenReady, reset: resetToken } = useAnonymousToken('lines')
 
+const props = defineProps<{ schemaRevision?: number }>()
+
 const datasetUrl = computed(() => dataset.value?.href ?? '')
 const schemaUrl = computed(() => `${datasetUrl.value}/safe-schema?mimeType=application%2Fschema%2Bjson`)
 
 // the default notification of useFetch only shows the raw API message
-const { data: rawV2Schema, loading: schemaLoading, error: schemaError } = useFetch<unknown>(schemaUrl, { notifError: false })
+const schemaFetch = useFetch<unknown>(schemaUrl, { notifError: false })
+const { data: rawV2Schema, loading: schemaLoading, error: schemaError } = schemaFetch
+
+// a schema applied from the configuration preview must be visible without reloading the app
+watch(() => props.schemaRevision, () => { schemaFetch.refresh().catch(() => {}) })
 
 const baseSchema = ref<VJSFSchema | null>(null)
 const schema = ref<VJSFSchema | null>(null)
@@ -37,7 +43,7 @@ function rebuildSchema () {
   if (!baseSchema.value) return
   const { schema: built, attachmentKey: key, requiredKeys: keys } = buildSchema(baseSchema.value, {
     layout: config.value.layout,
-    groups: config.value.groups,
+    groups: 'all',
     attachmentsAsImage: dataset.value?.attachmentsAsImage,
     conditionalFields: config.value.conditionalFields
   })
@@ -70,7 +76,6 @@ watch(schemaError, (e) => {
 
 watch([
   () => config.value.layout,
-  () => config.value.groups,
   () => config.value.conditionalFields
 ], () => {
   rebuildSchema()
@@ -182,6 +187,12 @@ async function onSubmit () {
       class="my-4"
       :text="config.submitMessage || t('submitted')"
     />
+    <v-alert
+      v-else-if="schemaError"
+      type="error"
+      class="my-4"
+      :text="t('loadErrorText')"
+    />
     <template v-else-if="schema">
       <v-form ref="formRef">
         <!-- hide-details auto: no empty message row reserved under every field, errors still show -->
@@ -220,6 +231,7 @@ fr:
   submitted: Merci, votre réponse a bien été enregistrée !
   submitError: Erreur lors de l'envoi de la réponse
   loadError: Erreur lors du chargement du formulaire
+  loadErrorText: Impossible de charger le formulaire. Si vous avez reçu un lien de partage, ouvrez-le tel quel.
   requiredField: Le champ « {field} » est obligatoire.
   requiredFields: "Les champs obligatoires sont : {fields}."
 en:
@@ -227,6 +239,7 @@ en:
   submitted: Thank you, your answer has been recorded!
   submitError: Error while sending the answer
   loadError: Error while loading the form
+  loadErrorText: Could not load the form. If you received a share link, open it as-is.
   requiredField: The field "{field}" is required.
   requiredFields: "Required fields: {fields}."
 </i18n>

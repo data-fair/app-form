@@ -1,6 +1,36 @@
 # @data-fair/app-form
 
-A data-fair application to create forms with incremental datasets
+A data-fair application to create forms with incremental datasets.
+
+## Configuration (1.1+)
+
+The application is **app-first**: the configuration describes the form itself, and the
+application provisions the dataset that receives the answers.
+
+- **Groupes et champs** : each group becomes a section of the form, each field a column of
+  the dataset. A field is a label, a type (text, long text, number, integer, boolean, date,
+  date-time, choice list, attachment), an optional description, a required flag and, for a
+  choice list, its choices.
+- **Jeu de données** : the dataset is a normal, standalone REST dataset. Select an existing
+  one in the picker, or create one from the preview with **Créer le jeu de données**. The
+  dataset stays visible in the datasets list: the answers are readable, exportable and
+  reusable.
+- **Appliquer au jeu de données** : edits are explicit. The preview reads the dataset schema,
+  so the schema has to be applied before it changes. `POST /error` blocks the configuration
+  validation while the changes are not applied.
+- **Suppression d'un champ** : the deletion of a field or a group is confirmed in the
+  application; the column and its answers are deleted only when the changes are applied.
+- The technical key of a field is generated once from its label and then frozen: renaming a
+  label never renames a dataset column.
+- Advanced columns (calculated fields, extensions, unsupported types) are preserved by the
+  application but are edited in the dataset structure editor.
+
+The form runtime still reads the dataset safe schema: the dataset remains the source of
+truth. A protected link created on the application gives anonymous visitors the
+`readSafeSchema` and `createLine` operations through the application key.
+
+A 1.0 configuration (a dataset picker without groups) is not migrated: the 1.1 application
+detects it and starts a new dataset. The old dataset is left untouched.
 
 ## Setup
 
@@ -12,13 +42,11 @@ npm install
 
 ## Development Server
 
-Start the development environment (Vite and the data-fair dev server in a zellij layout):
+Start the development server on `http://localhost:3000`
 
 ```bash
 npm run dev
 ```
-
-The ports are drawn once by `df-dev-env` and stored in a git-ignored `.env` (`APP_PORT`, `DEV_SERVER_PORT`, `E2E_PORT`), so that several applications can run side by side. The dev server URL is shown at the bottom of the layout.
 
 ## Production
 

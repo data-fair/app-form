@@ -3,7 +3,7 @@
   "x-exports": [
     "types"
   ],
-  "required": ["datasets"],
+  "required": ["datasets", "groups"],
   "allOf": [
     {
       "title": "Source de données",
@@ -11,32 +11,27 @@
         "datasets": {
           "type": "array",
           "minItems": 1,
+          "title": "Jeu de données",
+          "description": "Le jeu de données qui reçoit les réponses. Sélectionnez un jeu de données REST existant ou créez-en un depuis l'aperçu. Les réponses sont stockées dans ce jeu de données, pas dans un fragment.",
           "items": [
             {
-              "title": "Jeu de données",
-              "description": "Le jeu de données doit être éditable : les réponses soumises par les utilisateurs y seront ajoutées comme nouvelles lignes.",
               "type": "object",
-              "additionalProperties": false,
               "properties": {
-                "href": { "type": "string" },
-                "id": { "type": "string" },
-                "title": { "type": "string" },
-                "schema": { "type": "array" },
-                "attachmentsAsImage": { "type": "boolean" },
-                "userPermissions": { "type": "array" },
-                "applicationKeyPermissions": {
-                  "type": "object",
-                  "const": {
-                    "operations": [
-                      "readSafeSchema",
-                      "createLine"
-                    ]
-                  }
+                "href": { "type": "string", "layout": { "if": "false" } },
+                "id": { "type": "string", "layout": { "if": "false" } },
+                "title": { "type": "string", "layout": { "if": "false" } },
+                "attachmentsAsImage": { "type": "boolean", "layout": { "if": "false" } },
+                "userPermissions": { "type": "array", "layout": { "if": "false" } },
+                "applicationKeyPermissions": { "type": "object", "layout": { "if": "false" } },
+                "managedFields": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "layout": { "if": "false" }
                 }
               },
               "layout": {
                 "getItems": {
-                  "url": "api/v1/datasets?status=finalized&select=title,schema,attachmentsAsImage,userPermissions&rest=true&owner=${context.owner.type}:${context.owner.id}&size=50",
+                  "url": "api/v1/datasets?status=finalized&rest=true&select=title,attachmentsAsImage,userPermissions&owner=${context.ownerFilter}&partOf=false&size=50",
                   "qSearchParam": "q",
                   "itemKey": "data.href",
                   "itemTitle": "data.title",
@@ -45,6 +40,105 @@
               }
             }
           ]
+        },
+        "datasetTitle": {
+          "title": "Titre du jeu de données",
+          "description": "Utilisé si l'application crée le jeu de données. Laissez vide pour « <titre de l'application> - Réponses ».",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "title": "Groupes et champs",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "title": "Groupes",
+          "description": "Chaque groupe devient une section du formulaire. L'ordre des groupes et des champs est celui du formulaire et du jeu de données. Un champ correspond à une colonne du jeu de données.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "fields"],
+            "properties": {
+              "title": {
+                "type": "string",
+                "title": "Titre du groupe"
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "title": "Champs",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["title", "type"],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "layout": { "if": "false" }
+                    },
+                    "title": {
+                      "type": "string",
+                      "title": "Libellé"
+                    },
+                    "type": {
+                      "type": "string",
+                      "title": "Type",
+                      "default": "text",
+                      "oneOf": [
+                        { "const": "text", "title": "Texte" },
+                        { "const": "textarea", "title": "Texte long" },
+                        { "const": "number", "title": "Nombre" },
+                        { "const": "integer", "title": "Nombre entier" },
+                        { "const": "boolean", "title": "Oui / Non" },
+                        { "const": "date", "title": "Date" },
+                        { "const": "datetime", "title": "Date et heure" },
+                        { "const": "select", "title": "Liste de choix" },
+                        { "const": "attachment", "title": "Pièce jointe" }
+                      ],
+                      "layout": { "cols": { "xs": 12, "sm": 6 } }
+                    },
+                    "description": {
+                      "type": "string",
+                      "title": "Description",
+                      "layout": "textarea"
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "title": "Obligatoire",
+                      "default": false,
+                      "layout": { "cols": { "xs": 12, "sm": 6 } }
+                    },
+                    "choices": {
+                      "type": "array",
+                      "title": "Choix",
+                      "description": "Valeurs proposées dans la liste. La valeur est enregistrée dans le jeu de données, le libellé est affiché.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["value", "label"],
+                        "properties": {
+                          "value": { "type": "string", "title": "Valeur" },
+                          "label": { "type": "string", "title": "Libellé" }
+                        }
+                      },
+                      "layout": { "if": "parent.data.type === 'select'" }
+                    }
+                  },
+                  "layout": {
+                    "itemTitle": "data.title"
+                  }
+                },
+                "layout": {
+                  "itemTitle": "data.title"
+                }
+              }
+            },
+            "layout": {
+              "itemTitle": "data.title"
+            }
+          }
         }
       }
     },
@@ -65,7 +159,7 @@
         },
         "layout": {
           "title": "Rendu des groupes",
-          "description": "Manière d'afficher les groupes de champs définis dans le schéma du jeu de données. Sans groupe, cette option n'a pas d'effet.",
+          "description": "Manière d'afficher les groupes de champs. « Aucun » aplatit le formulaire.",
           "type": "string",
           "default": "sections",
           "oneOf": [
@@ -74,17 +168,6 @@
             { "const": "vertical-tabs", "title": "Onglets empilés" },
             { "const": "expansion-panels", "title": "Accordéon" },
             { "const": "none", "title": "Aucun" }
-          ],
-          "layout": { "cols": { "xs": 12, "sm": 6 } }
-        },
-        "groups": {
-          "title": "Regroupement des champs",
-          "description": "Avec « Par groupe », toutes les colonnes d'un même groupe sont réunies dans un bloc qui porte le nom du groupe, même si elles ne se suivent pas dans le schéma du jeu de données. Les colonnes sans groupe restent en dehors de ces blocs. Avec « Ordre des colonnes », les champs suivent l'ordre du schéma et les groupes sont ignorés.",
-          "type": "string",
-          "default": "all",
-          "oneOf": [
-            { "const": "all", "title": "Par groupe" },
-            { "const": "none", "title": "Ordre des colonnes" }
           ],
           "layout": { "cols": { "xs": 12, "sm": 6 } }
         },
@@ -103,11 +186,7 @@
                 "title": "Champ à afficher conditionnellement",
                 "type": "string",
                 "layout": {
-                  "getItems": {
-                    "url": "${rootData.datasets[0].href}/schema?calculated=false",
-                    "itemKey": "data.key",
-                    "itemTitle": "data.label"
-                  }
+                  "getItems": "rootData.groups?.flatMap(g => g.fields ?? []) ?? []"
                 }
               },
               "dependsOn": {
@@ -120,11 +199,7 @@
                   "type": "string"
                 },
                 "layout": {
-                  "getItems": {
-                    "url": "${rootData.datasets[0].href}/schema?calculated=false",
-                    "itemKey": "data.key",
-                    "itemTitle": "data.label"
-                  }
+                  "getItems": "rootData.groups?.flatMap(g => g.fields ?? []) ?? []"
                 }
               }
             }

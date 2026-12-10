@@ -199,3 +199,16 @@ test('combines several conditions on the same field as OR', () => {
   expect(layout.if).toContain(' || ')
   expect(layout.if).toContain('parent.data["autre"]')
 })
+
+test('maps the data-fair x-display long text to a vjsf textarea', () => {
+  const source: VJSFSchema = {
+    type: 'object',
+    properties: {
+      commentaire: { type: 'string', title: 'Commentaire', 'x-display': 'textarea' },
+      texte: { type: 'string', title: 'Texte' }
+    }
+  }
+  const { schema } = buildSchema(source, { layout: 'none' })
+  expect(schema.properties?.commentaire.layout).toEqual({ comp: 'textarea' })
+  expect(schema.properties?.texte.layout).toBeUndefined()
+})
