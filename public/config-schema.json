@@ -90,7 +90,7 @@
         },
         "conditionalFields": {
           "title": "Affichage conditionnel",
-          "description": "Un champ ne s'affiche que lorsque les champs dont il dépend sont renseignés. Un champ masqué n'est pas vidé : une valeur déjà saisie reste envoyée. Un champ requis ne devient obligatoire que lorsqu'il est visible (contrôle à l'envoi).",
+          "description": "Un champ ne s'affiche que lorsque les champs dont il dépend sont renseignés. Un champ masqué n'est pas vidé : une valeur déjà saisie reste envoyée. Si la colonne est obligatoire dans le jeu de données, la réponse est refusée tant que le champ est masqué : rendez-la facultative et cochez « Obligatoire quand il est visible ».",
           "type": "array",
           "items": {
             "type": "object",
@@ -126,6 +126,10 @@
                     "itemTitle": "data.label"
                   }
                 }
+              },
+              "required": {
+                "title": "Obligatoire quand il est visible",
+                "type": "boolean"
               }
             }
           }
@@ -148,10 +152,9 @@
         },
         "submitMessage": {
           "title": "Message après envoi",
-          "description": "Message affiché à l'utilisateur après l'envoi réussi du formulaire.",
+          "description": "Message affiché à l'utilisateur après l'envoi réussi du formulaire. Laissé vide, un message de remerciement est affiché dans sa langue.",
           "type": "string",
-          "layout": "textarea",
-          "default": "Merci, votre réponse a bien été enregistrée !"
+          "layout": "textarea"
         }
       }
     }

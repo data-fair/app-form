@@ -17,35 +17,67 @@
       type="success"
       class="my-4"
     />
-    <template v-else-if="schema">
-      <v-form ref="formRef">
-        <!-- hide-details auto: no empty message row reserved under every field, errors still show -->
-        <v-defaults-provider :defaults="{ global: { variant: config.variant, hideDetails: 'auto' } }">
-          <vjsf
-            :key="schemaKey"
-            v-model="data"
-            :schema="schema"
-            :options="options"
-            @update:state="(state: { applyDebouncedInput: () => void }) => statefulLayout = state"
-          />
-        </v-defaults-provider>
-      </v-form>
+    <df-layout-fetch-error
+      v-else-if="schemaError"
+      :error="schemaError"
+    >
+      <template #actions>
+        <v-btn
+          color="primary"
+          variant="flat"
+          @click="refreshSchema"
+        >
+          {{ t('retry') }}
+        </v-btn>
+      </template>
+    </df-layout-fetch-error>
+    <!-- the key is on the form: vjsf never unregisters its validator from a form that outlives it -->
+    <v-form
+      v-else-if="schema"
+      ref="formRef"
+      :key="schemaKey"
+      @submit.prevent="onSubmit"
+    >
+      <v-defaults-provider :defaults="fieldDefaults">
+        <vjsf
+          v-model="data"
+          :schema="schema"
+          :options="options"
+          @update:state="(state: { applyDebouncedInput: () => void }) => statefulLayout = state"
+        />
+      </v-defaults-provider>
+      <v-alert
+        v-if="tokenError"
+        :text="t('tokenError')"
+        type="error"
+        variant="outlined"
+        class="mt-4"
+      >
+        <template #append>
+          <v-btn
+            variant="text"
+            @click="renewToken"
+          >
+            {{ t('retry') }}
+          </v-btn>
+        </template>
+      </v-alert>
       <!-- mousedown.prevent: the field keeps the focus until the click. Its blur would apply the
            pending input and remove its error message, the button would move up under the pointer
            and the click would be lost. onSubmit applies the pending input itself. -->
       <div class="d-flex justify-center mt-4">
         <v-btn
-          :loading="submitting || (accessKey !== null && !tokenReady)"
+          :loading="submitting || (accessKey !== null && !tokenReady && !tokenError)"
           :disabled="submitting || (accessKey !== null && !tokenReady)"
+          type="submit"
           color="primary"
           variant="elevated"
           @mousedown.prevent
-          @click="onSubmit"
         >
           {{ t('submit') }}
         </v-btn>
       </div>
-    </template>
+    </v-form>
   </div>
 </template>
 
@@ -54,22 +86,32 @@ en:
   submit: Send
   submitted: Thank you, your answer has been recorded!
   submitError: Error while sending the answer
-  loadError: Error while loading the form
+  tokenError: The answer could not be prepared for sending.
+  retry: Try again
+  hiddenError: A field that is hidden or in another section contains an error.
+  image: Image
+  attachment: Attached document
+  otherFields: Other fields
   requiredField: The field "{field}" is required.
   requiredFields: "Required fields: {fields}."
 fr:
   submit: Envoyer
   submitted: Merci, votre réponse a bien été enregistrée !
   submitError: Erreur lors de l'envoi de la réponse
-  loadError: Erreur lors du chargement du formulaire
+  tokenError: L'envoi de la réponse n'a pas pu être préparé.
+  retry: Réessayer
+  hiddenError: Un champ masqué ou placé dans une autre section contient une erreur.
+  image: Image
+  attachment: Document numérique attaché
+  otherFields: Autres champs
   requiredField: Le champ « {field} » est obligatoire.
   requiredFields: "Les champs obligatoires sont : {fields}."
 </i18n>
 
 <script setup lang="ts">
-import type { VJSFSchema } from '@/types.ts'
+import type { ConditionalField, VJSFSchema } from '@/types.ts'
 import type { VForm } from 'vuetify/components'
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import Vjsf from '@koumoul/vjsf'
 import { v2compat } from '@koumoul/vjsf/compat/v2'
 import { ofetch } from 'ofetch'
@@ -83,35 +125,43 @@ import { useSession } from '@data-fair/lib-vue/session.js'
 import { buildSchema } from '@/utils/build-schema.ts'
 import { missingRequiredConditionalFields } from '@/utils/conditional-fields.ts'
 
+// only fetched on error, for its illustrations
+const DfLayoutFetchError = defineAsyncComponent(() => import('@data-fair/lib-vuetify/layout-fetch-error.vue'))
+
 const { t } = useI18n()
 const { config, dataset, accessKey } = useConfig()
 const session = useSession()
 const { sendUiNotif } = useUiNotif()
-const { token, tokenReady, reset: resetToken } = useAnonymousToken('lines')
+const { token, tokenReady, tokenError, reset: resetToken, renew: renewToken } = useAnonymousToken('lines')
 
 const datasetUrl = computed(() => dataset.value?.href ?? '')
 const schemaUrl = computed(() => `${datasetUrl.value}/safe-schema?mimeType=application%2Fschema%2Bjson`)
 
-// the default notification of useFetch only shows the raw API message
-const { data: rawV2Schema, loading: schemaLoading, error: schemaError } = useFetch<unknown>(schemaUrl, { notifError: false })
+// the error is rendered in place of the form
+const { data: rawV2Schema, loading: schemaLoading, error: schemaError, refresh: refreshSchema } = useFetch<unknown>(schemaUrl, { notifError: false })
 
 const baseSchema = ref<VJSFSchema | null>(null)
 const schema = ref<VJSFSchema | null>(null)
 const attachmentKey = ref<string | null>(null)
 const requiredKeys = ref<string[]>([])
+const conditionalFields = ref<ConditionalField[]>([])
+const titles = ref<Record<string, string>>({})
 const schemaKey = ref(0)
 
 function rebuildSchema () {
   if (!baseSchema.value) return
-  const { schema: built, attachmentKey: key, requiredKeys: keys } = buildSchema(baseSchema.value, {
+  const built = buildSchema(baseSchema.value, {
     layout: config.value.layout,
     groups: config.value.groups,
     attachmentsAsImage: dataset.value?.attachmentsAsImage,
-    conditionalFields: config.value.conditionalFields
+    conditionalFields: config.value.conditionalFields,
+    labels: { image: t('image'), attachment: t('attachment'), otherFields: t('otherFields') }
   })
-  attachmentKey.value = key
-  requiredKeys.value = keys
-  schema.value = built
+  attachmentKey.value = built.attachmentKey
+  requiredKeys.value = built.requiredKeys
+  conditionalFields.value = built.conditionalFields
+  titles.value = built.titles
+  schema.value = built.schema
   schemaKey.value++
 }
 
@@ -132,14 +182,14 @@ watch(schema, (v) => {
 
 watch(schemaError, (e) => {
   if (!e) return
-  sendUiNotif({ type: 'error', msg: t('loadError'), error: e })
-  window.triggerCapture?.()
+  nextTick(() => window.triggerCapture?.())
 })
 
 watch([
   () => config.value.layout,
   () => config.value.groups,
-  () => config.value.conditionalFields
+  () => config.value.conditionalFields,
+  () => dataset.value?.attachmentsAsImage
 ], () => {
   rebuildSchema()
 })
@@ -189,7 +239,13 @@ const { execute: submit, loading: submitting } = useAsyncAction(
     if (accessKey.value) {
       params.headers['x-anonymousToken'] = token.value!
     }
-    await ofetch(url, params)
+    try {
+      await ofetch(url, params)
+    } catch (e) {
+      // data-fair accepts one write per minute and per token: a new attempt needs a new token
+      if (accessKey.value) renewToken()
+      throw e
+    }
     submitted.value = true
     if (accessKey.value) resetToken()
   },
@@ -202,31 +258,47 @@ async function onSubmit () {
   // a text input reaches the data 300 ms after the last keystroke (debounceInputMs): without this,
   // typing the last field and clicking at once validates the previous value and sends nothing
   statefulLayout.value?.applyDebouncedInput()
+  // vjsf emits the applied input on the next tick
+  await nextTick()
+  const result = await formRef.value?.validate()
   // a conditional field is outside vjsf's required list (it must not block the form while hidden):
   // its requirement is checked here, on the same debounced data
-  const missing = missingRequiredConditionalFields(
-    config.value.conditionalFields ?? [],
-    data.value,
-    requiredKeys.value
-  )
-  if (missing.length) {
-    const titles = missing.map(key => baseSchema.value?.properties?.[key]?.title ?? key)
-    sendUiNotif({
-      type: 'error',
-      msg: titles.length === 1
-        ? t('requiredField', { field: titles[0] })
-        : t('requiredFields', { fields: titles.join(', ') })
-    })
-    return
-  }
-  const result = await formRef.value?.validate()
-  if (result?.valid) {
+  const missing = missingRequiredConditionalFields(conditionalFields.value, data.value, requiredKeys.value)
+  if (result?.valid && !missing.length) {
     submit()
     return
   }
   // validate() reveals the errors of every field: focus the first one, which also scrolls to it
   await nextTick()
-  const firstError = formRef.value?.$el.querySelector('.v-input--error input, .v-input--error textarea')
+  const errorInputs: HTMLElement[] = Array.from(formRef.value?.$el.querySelectorAll('.v-input--error input, .v-input--error textarea') ?? [])
+  const firstError = errorInputs.find(input => input.checkVisibility())
   firstError?.focus()
+  if (missing.length) {
+    const missingTitles = missing.map(key => titles.value[key] ?? key)
+    sendUiNotif({
+      type: 'error',
+      msg: missingTitles.length === 1
+        ? t('requiredField', { field: missingTitles[0] })
+        : t('requiredFields', { fields: missingTitles.join(', ') })
+    })
+  } else if (!firstError) {
+    sendUiNotif({ type: 'error', msg: t('hiddenError') })
+  }
 }
+
+// only the inputs: as a global default the variant also reaches the alerts and expansion panels of vjsf,
+// which do not know the values of the fields (filled, solo...)
+const fieldDefaults = computed(() => {
+  const field = { variant: config.value.variant }
+  return {
+    VAutocomplete: field,
+    VColorInput: field,
+    VCombobox: field,
+    VFileInput: field,
+    VNumberInput: field,
+    VSelect: field,
+    VTextField: field,
+    VTextarea: field
+  }
+})
 </script>

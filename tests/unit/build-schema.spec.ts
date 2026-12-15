@@ -49,6 +49,11 @@ test('builds a select from a restricted x-labels list, and only in that case', (
   expect(schema.properties?.codeEntier.oneOf).toBeUndefined()
 })
 
+test('ignores an empty x-labels list: an empty oneOf is an invalid schema', () => {
+  const { schema } = buildSchema({ type: 'object', properties: { a: { type: 'string', 'x-labels': {}, 'x-labelsRestricted': true } } })
+  expect(schema.properties?.a.oneOf).toBeUndefined()
+})
+
 test('uses the technical key as title when the field has none', () => {
   const { schema } = buildSchema(flatSchema)
   expect(schema.properties?.nom.title).toBe('nom')
@@ -98,7 +103,7 @@ test('replaces the attachment concept field with a __file file-input field', () 
   expect(schema.properties?.photo).toBeUndefined()
   expect(schema.properties?.__file).toMatchObject({
     type: 'object',
-    layout: 'file-input',
+    layout: { comp: 'file-input', accept: 'image/*' },
     title: 'Image',
     'x-group': 'Média'
   })
@@ -198,4 +203,22 @@ test('combines several conditions on the same field as OR', () => {
   expect(layout.if).toContain('parent.data["type_lieu"]')
   expect(layout.if).toContain(' || ')
   expect(layout.if).toContain('parent.data["autre"]')
+})
+
+test('the conditions on the attachment column target the __file input', () => {
+  const { schema, conditionalFields } = buildSchema(attachmentSchema, {
+    layout: 'none',
+    attachmentsAsImage: true,
+    conditionalFields: [{ field: 'photo', dependsOn: ['nom'] }, { field: 'nom', dependsOn: ['photo'] }]
+  })
+  expect(conditionalFields).toEqual([{ field: '__file', dependsOn: ['nom'] }, { field: 'nom', dependsOn: ['__file'] }])
+  expect(schema.properties?.__file.layout).toMatchObject({ comp: 'file-input', accept: 'image/*', if: expect.stringContaining('parent.data["nom"]') })
+})
+
+test('a group is hidden when all its fields are, and only in that case', () => {
+  const conditionalFields = [{ field: 'a', dependsOn: ['c'] as [string] }]
+  const { schema } = buildSchema(groupedSchema, { layout: 'tabs', conditionalFields })
+  expect(schema.allOf?.map(s => s.layout)).toEqual([{ if: expect.stringContaining('data["c"]') }, undefined, undefined])
+  const mixed: VJSFSchema = { type: 'object', properties: { ...groupedSchema.properties, d: { type: 'string', title: 'D', 'x-group': 'Identité' } } }
+  expect(buildSchema(mixed, { layout: 'tabs', conditionalFields }).schema.allOf?.[0].layout).toBeUndefined()
 })

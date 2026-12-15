@@ -40,34 +40,24 @@ fr:
 </i18n>
 
 <script setup lang="ts">
-import { watch, defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DfUiNotif from '@data-fair/lib-vuetify/ui-notif.vue'
 import { mdiDatabaseOff } from '@mdi/js'
 import { useConfig } from '@/composables/config.ts'
 import { useConfigSync } from '@/composables/config-sync.ts'
-import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
 
 const { t } = useI18n()
-const { config, dataset } = useConfig()
+const { dataset } = useConfig()
 useConfigSync()
 
 // embedded, the app lets its host paint the background
 const embedded = window.self !== window.top
 
-watch(() => config.value, (newConfig) => {
-  if (reactiveSearchParams.draft === 'true' && window.parent && newConfig) {
-    const datasets = newConfig.datasets ? [newConfig.datasets[0]] : []
-    const current = newConfig.datasets
-    if (!current || current.length !== datasets.length || current[0]?.href !== datasets[0]?.href) {
-      // plain copy: postMessage cannot clone the reactive proxies of the config (DataCloneError)
-      window.parent.postMessage(JSON.parse(JSON.stringify({
-        type: 'set-config',
-        content: { field: 'datasets', value: datasets }
-      })), '*')
-    }
-  }
-}, { immediate: true, deep: true })
+// unblocks the capture service, the form does it itself once rendered
+watch(dataset, (v) => {
+  if (!v) nextTick(() => window.triggerCapture?.())
+}, { immediate: true })
 
 const DfForm = defineAsyncComponent(() => import('@/components/form.vue'))
 </script>

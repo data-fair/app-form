@@ -1,7 +1,6 @@
 import { ref, onMounted } from 'vue'
 import { ofetch } from 'ofetch'
 import { useConfig } from './config.ts'
-import { useSession } from '@data-fair/lib-vue/session.js'
 import { decodeJWT, tokenDelayMs } from '@/utils/jwt.ts'
 
 interface TokenState {
@@ -72,7 +71,6 @@ function resetToken (state: TokenState) {
 
 export function useAnonymousToken (tokenKey: string = 'default') {
   const { accessKey, directoryUrl } = useConfig()
-  const session = useSession()
 
   onMounted(async () => {
     const state = getTokenState(tokenKey)
@@ -84,14 +82,14 @@ export function useAnonymousToken (tokenKey: string = 'default') {
       return
     }
 
-    if (session?.state?.user?.id) {
-      state.tokenReady.value = true
-      return
-    }
-
+    // also for a logged-in user: data-fair requires the token on every write made through a share link
     await doFetch(state, directoryUrl.value)
   })
 
   const state = getTokenState(tokenKey)
-  return { token: state.token, tokenReady: state.tokenReady, tokenError: state.tokenError, reset: () => resetToken(state) }
+  const renew = () => {
+    resetToken(state)
+    return doFetch(state, directoryUrl.value)
+  }
+  return { token: state.token, tokenReady: state.tokenReady, tokenError: state.tokenError, reset: () => resetToken(state), renew }
 }

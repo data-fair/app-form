@@ -6,6 +6,7 @@ export interface BuildSchemaOptions {
   groups?: AppConfig['groups']
   attachmentsAsImage?: DatasetConfig['attachmentsAsImage']
   conditionalFields?: ConditionalField[]
+  labels?: { image: string, attachment: string, otherFields: string }
 }
 
 export interface BuiltSchema {
@@ -13,12 +14,15 @@ export interface BuiltSchema {
   attachmentKey: string | null
   /** Required keys of the displayed fields, before conditional fields are made optional. */
   requiredKeys: string[]
+  /** The conditions, with the attachment column replaced by the `__file` input that stands for it. */
+  conditionalFields: ConditionalField[]
+  titles: Record<string, string>
 }
 
 export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {}): BuiltSchema {
   const schema: VJSFSchema = JSON.parse(JSON.stringify(source))
   const { layout = 'sections', groups = 'all', attachmentsAsImage } = options
-  const conditionalFields = options.conditionalFields ?? []
+  const labels = options.labels ?? { image: 'Image', attachment: 'Document numérique attaché', otherFields: 'Autres champs' }
 
   // The attachment field is identified before the title fallback: otherwise the
   // default « Image / Document numérique attaché » branch is unreachable.
@@ -34,8 +38,8 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
   // value to its label). The safe schema served by data-fair withholds the enums, but it keeps these
   // owner-declared labels: oneOf is the shape vjsf renders as a select.
   for (const prop of Object.values(schema.properties ?? {}) as VJSFProperty[]) {
-    if (prop.type !== 'string' || !prop['x-labelsRestricted'] || !prop['x-labels'] || prop.enum || prop.oneOf) continue
-    prop.oneOf = Object.entries(prop['x-labels']).map(([allowedValue, label]) => ({ const: allowedValue, title: label }))
+    if (prop.type !== 'string' || !prop['x-labelsRestricted'] || !Object.keys(prop['x-labels'] ?? {}).length || prop.enum || prop.oneOf) continue
+    prop.oneOf = Object.entries(prop['x-labels']!).map(([allowedValue, label]) => ({ const: allowedValue, title: label }))
   }
 
   let attachmentKey: string | null = null
@@ -44,10 +48,12 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
     delete (schema.properties as Record<string, VJSFProperty>)[attachmentEntry[0]]
     schema.properties = schema.properties ?? {}
     schema.properties.__file = {
-      title: (attachmentEntry[1] as VJSFProperty).title || (attachmentsAsImage ? 'Image' : 'Document numérique attaché'),
+      title: (attachmentEntry[1] as VJSFProperty).title || (attachmentsAsImage ? labels.image : labels.attachment),
       type: 'object',
-      layout: 'file-input'
+      layout: attachmentsAsImage ? { comp: 'file-input', accept: 'image/*' } : 'file-input'
     }
+    const description = (attachmentEntry[1] as VJSFProperty).description
+    if (description) schema.properties.__file.description = description
     const g = (attachmentEntry[1] as VJSFProperty)['x-group']
     if (g) schema.properties.__file['x-group'] = g
     // a required attachment column requires the input that replaces it,
@@ -61,10 +67,15 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
   // made optional: they become required again while they are visible.
   const requiredKeys = (schema.required ?? []).filter(key => !!schema.properties?.[key])
 
+  const inputKey = (key: string) => key === attachmentKey ? '__file' : key
+  const conditionalFields = (options.conditionalFields ?? [])
+    .filter(c => c?.field && c.dependsOn?.length)
+    .map(c => ({ ...c, field: inputKey(c.field), dependsOn: c.dependsOn.map(inputKey) as ConditionalField['dependsOn'] }))
+  const titles = Object.fromEntries(Object.entries(schema.properties ?? {}).map(([key, prop]) => [key, prop.title ?? key]))
+
   // Several entries for the same field are several ways to display it (OR).
   const conditionsByField = new Map<string, string[]>()
   for (const conditional of conditionalFields) {
-    if (!conditional?.field || !conditional.dependsOn?.length) continue
     const expressions = conditionsByField.get(conditional.field) ?? []
     expressions.push(conditionExpression(conditional.dependsOn))
     conditionsByField.set(conditional.field, expressions)
@@ -110,14 +121,22 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
       const section = (title: string, properties: Record<string, VJSFProperty>) => {
         const sectionRequired = Object.keys(properties).filter(key => required.has(key))
         sectionRequired.forEach(key => required.delete(key))
-        return sectionRequired.length ? { title, properties, required: sectionRequired } : { title, properties }
+        // a section is hidden with its last field; its own data is the data its fields read from their parent
+        const conditions = conditionalFields.filter(c => c.field in properties).map(c => `(${conditionExpression(c.dependsOn, 'data')})`)
+        const hideable = Object.keys(properties).every(key => conditionsByField.has(key))
+        return {
+          title,
+          properties,
+          ...(sectionRequired.length ? { required: sectionRequired } : {}),
+          ...(hideable ? { layout: { if: conditions.join(' || ') } } : {})
+        }
       }
-      const sections: Array<{ title: string; properties: Record<string, VJSFProperty>; required?: string[] }> =
+      const sections: Array<{ title: string; properties: Record<string, VJSFProperty>; required?: string[]; layout?: { if: string } }> =
         Object.entries(groupsMap).map(([title, properties]) => section(title, properties))
       // In tabs/accordion mode, a block of fields without a title would render
       // an empty tab: it is turned into a titled section.
       if (Object.values(properties).length && ['tabs', 'vertical-tabs', 'expansion-panels'].includes(layoutValue)) {
-        sections.push(section('Autres champs', properties))
+        sections.push(section(labels.otherFields, properties))
         delete schema.properties
       } else {
         schema.properties = properties
@@ -132,5 +151,5 @@ export function buildSchema (source: VJSFSchema, options: BuildSchemaOptions = {
     }
   }
 
-  return { schema, attachmentKey, requiredKeys }
+  return { schema, attachmentKey, requiredKeys, conditionalFields, titles }
 }

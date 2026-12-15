@@ -54,4 +54,10 @@ test.describe('missingRequiredConditionalFields', () => {
     expect(missingRequiredConditionalFields(conditions, { type_lieu: 'Autre', precision: 'x' }, ['precision'])).toEqual([])
     expect(missingRequiredConditionalFields(conditions, { type_lieu: 'Autre' }, [])).toEqual([])
   })
+
+  test('reports a visible field made required by its condition only', () => {
+    const required = [{ ...conditions[0], required: true }]
+    expect(missingRequiredConditionalFields(required, { type_lieu: 'Autre' }, [])).toEqual(['precision'])
+    expect(missingRequiredConditionalFields(required, {}, [])).toEqual([])
+  })
 })

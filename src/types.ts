@@ -30,7 +30,7 @@ export interface VJSFSchema {
   title?: string
   type?: string | string[]
   properties?: Record<string, VJSFProperty>
-  allOf?: Array<{ title?: string; properties?: Record<string, VJSFProperty>; required?: string[] }>
+  allOf?: Array<{ title?: string; properties?: Record<string, VJSFProperty>; required?: string[]; layout?: { if: string } }>
   layout?: string
   required?: string[]
   [key: string]: unknown

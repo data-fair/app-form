@@ -5,11 +5,11 @@ export function isFilled (value: unknown): boolean {
   return value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0)
 }
 
-/** VJSF `layout.if` expression: every dependency is filled. */
-export function conditionExpression (dependsOn: string[]): string {
+/** VJSF `layout.if` expression: every dependency is filled. `data` is the expression that holds the form data. */
+export function conditionExpression (dependsOn: string[], data = 'parent.data'): string {
   if (!dependsOn.length) return 'true'
   return dependsOn.map((key) => {
-    const value = `parent.data[${JSON.stringify(key)}]`
+    const value = `${data}[${JSON.stringify(key)}]`
     return `${value} !== undefined && ${value} !== null && ${value} !== '' && !(Array.isArray(${value}) && ${value}.length === 0)`
   }).join(' && ')
 }
@@ -23,7 +23,8 @@ export function missingRequiredConditionalFields (
   const required = new Set(requiredKeys)
   const missing = new Set<string>()
   for (const conditional of conditionalFields) {
-    if (!conditional?.field || !conditional.dependsOn?.length || !required.has(conditional.field)) continue
+    if (!conditional?.field || !conditional.dependsOn?.length) continue
+    if (!conditional.required && !required.has(conditional.field)) continue
     if (!conditional.dependsOn.every(key => isFilled(data[key]))) continue
     if (!isFilled(data[conditional.field])) missing.add(conditional.field)
   }
