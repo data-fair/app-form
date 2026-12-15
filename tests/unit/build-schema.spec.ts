@@ -1,6 +1,6 @@
-import type { VJSFSchema } from '../../src/types'
+import type { VJSFSchema } from '../../src/types.ts'
 import { test, expect } from '@playwright/test'
-import { buildSchema } from '../../src/utils/build-schema'
+import { buildSchema } from '../../src/utils/build-schema.ts'
 
 const flatSchema: VJSFSchema = {
   type: 'object',

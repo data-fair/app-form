@@ -2,9 +2,10 @@ import neostandard from 'neostandard'
 import pluginVue from 'eslint-plugin-vue'
 import pluginVuetify from 'eslint-plugin-vuetify'
 import dfLibRecommended from '@data-fair/lib-utils/eslint/recommended.js'
+import { uiConventions } from '@data-fair/lib-vuetify/eslint.js'
 
-// le flat/base de eslint-plugin-vuetify enregistre déjà le plugin `vue`, et
-// ESLint 9.39+ refuse qu'un plugin soit redéfini — retirer `plugins` de la config de vue.
+// flat/base of eslint-plugin-vuetify already registers the `vue` plugin, and ESLint 9.39+
+// refuses a plugin defined twice: drop `plugins` from the vue config.
 const vueFlatRecommended = pluginVue.configs['flat/recommended'].map(({ plugins, ...rest }) => rest)
 
 export default [
@@ -17,7 +18,7 @@ export default [
       'vue/multi-word-component-names': 'off',
       'vue/require-default-prop': 'off',
       'vue/no-v-html': 'off',
-      'no-undef': 'off', // typescript s'en charge
+      'no-undef': 'off', // typescript does it
       // mdi-svg iconset: an mdi-* string renders an empty icon, without any error
       'vue/no-restricted-static-attribute': ['error', {
         key: '/^((prepend|append)-(inner-)?)?icon$|-icon$/',
@@ -26,6 +27,7 @@ export default [
       }]
     }
   },
+  uiConventions,
   {
     files: ['**/*.vue'],
     languageOptions: { parserOptions: { parser: '@typescript-eslint/parser' } }

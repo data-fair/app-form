@@ -1,5 +1,5 @@
-import type { AppConfig, ConditionalField, DatasetConfig, VJSFProperty, VJSFSchema } from '@/types'
-import { conditionExpression } from '@/utils/conditional-fields'
+import type { AppConfig, ConditionalField, DatasetConfig, VJSFProperty, VJSFSchema } from '@/types.ts'
+import { conditionExpression } from '@/utils/conditional-fields.ts'
 
 export interface BuildSchemaOptions {
   layout?: AppConfig['layout']

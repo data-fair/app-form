@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { setByPath } from '../../src/utils/set-by-path'
+import { setByPath } from '../../src/utils/set-by-path.ts'
 
 test('setByPath writes a value at a simple path', () => {
   const obj: Record<string, unknown> = {}

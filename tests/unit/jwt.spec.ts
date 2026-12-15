@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { decodeJWT, tokenDelayMs } from '../../src/utils/jwt'
+import { decodeJWT, tokenDelayMs } from '../../src/utils/jwt.ts'
 
 function b64url (obj: unknown): string {
   return btoa(JSON.stringify(obj))

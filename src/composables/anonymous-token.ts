@@ -1,8 +1,8 @@
 import { ref, onMounted } from 'vue'
 import { ofetch } from 'ofetch'
-import { useConfig } from './config'
+import { useConfig } from './config.ts'
 import { useSession } from '@data-fair/lib-vue/session.js'
-import { decodeJWT, tokenDelayMs } from '@/utils/jwt'
+import { decodeJWT, tokenDelayMs } from '@/utils/jwt.ts'
 
 interface TokenState {
   token: ReturnType<typeof ref<string | null>>

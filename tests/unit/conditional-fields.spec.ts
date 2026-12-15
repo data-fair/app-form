@@ -1,6 +1,6 @@
-import type { ConditionalField } from '../../src/types'
+import type { ConditionalField } from '../../src/types.ts'
 import { test, expect } from '@playwright/test'
-import { conditionExpression, isFilled, missingRequiredConditionalFields } from '../../src/utils/conditional-fields'
+import { conditionExpression, isFilled, missingRequiredConditionalFields } from '../../src/utils/conditional-fields.ts'
 
 test.describe('isFilled', () => {
   test('treats absent, null, empty string and empty list as empty', () => {

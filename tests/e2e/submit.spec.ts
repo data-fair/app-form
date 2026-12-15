@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, gotoApp, buildApplication, makeJwt } from './fixtures'
+import { test, expect, gotoApp, buildApplication, makeJwt } from './fixtures.ts'
 
 const formSchema = {
   type: 'object',

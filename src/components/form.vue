@@ -1,5 +1,73 @@
+<template>
+  <div>
+    <div
+      v-if="schemaLoading"
+      class="d-flex justify-center align-center py-16"
+    >
+      <v-progress-circular
+        :size="60"
+        :width="5"
+        color="primary"
+        indeterminate
+      />
+    </div>
+    <v-alert
+      v-else-if="submitted"
+      :text="config.submitMessage || t('submitted')"
+      type="success"
+      class="my-4"
+    />
+    <template v-else-if="schema">
+      <v-form ref="formRef">
+        <!-- hide-details auto: no empty message row reserved under every field, errors still show -->
+        <v-defaults-provider :defaults="{ global: { variant: config.variant, hideDetails: 'auto' } }">
+          <vjsf
+            :key="schemaKey"
+            v-model="data"
+            :schema="schema"
+            :options="options"
+            @update:state="(state: { applyDebouncedInput: () => void }) => statefulLayout = state"
+          />
+        </v-defaults-provider>
+      </v-form>
+      <!-- mousedown.prevent: the field keeps the focus until the click. Its blur would apply the
+           pending input and remove its error message, the button would move up under the pointer
+           and the click would be lost. onSubmit applies the pending input itself. -->
+      <div class="d-flex justify-center mt-4">
+        <v-btn
+          :loading="submitting || (accessKey !== null && !tokenReady)"
+          :disabled="submitting || (accessKey !== null && !tokenReady)"
+          color="primary"
+          variant="elevated"
+          @mousedown.prevent
+          @click="onSubmit"
+        >
+          {{ t('submit') }}
+        </v-btn>
+      </div>
+    </template>
+  </div>
+</template>
+
+<i18n lang="yaml">
+en:
+  submit: Send
+  submitted: Thank you, your answer has been recorded!
+  submitError: Error while sending the answer
+  loadError: Error while loading the form
+  requiredField: The field "{field}" is required.
+  requiredFields: "Required fields: {fields}."
+fr:
+  submit: Envoyer
+  submitted: Merci, votre réponse a bien été enregistrée !
+  submitError: Erreur lors de l'envoi de la réponse
+  loadError: Erreur lors du chargement du formulaire
+  requiredField: Le champ « {field} » est obligatoire.
+  requiredFields: "Les champs obligatoires sont : {fields}."
+</i18n>
+
 <script setup lang="ts">
-import type { VJSFSchema } from '@/types'
+import type { VJSFSchema } from '@/types.ts'
 import type { VForm } from 'vuetify/components'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import Vjsf from '@koumoul/vjsf'
@@ -9,11 +77,11 @@ import { useI18n } from 'vue-i18n'
 import { useFetch } from '@data-fair/lib-vue/fetch.js'
 import { useUiNotif } from '@data-fair/lib-vue/ui-notif.js'
 import { useAsyncAction } from '@data-fair/lib-vue/async-action.js'
-import { useConfig } from '@/composables/config'
-import { useAnonymousToken } from '@/composables/anonymous-token'
+import { useConfig } from '@/composables/config.ts'
+import { useAnonymousToken } from '@/composables/anonymous-token.ts'
 import { useSession } from '@data-fair/lib-vue/session.js'
-import { buildSchema } from '@/utils/build-schema'
-import { missingRequiredConditionalFields } from '@/utils/conditional-fields'
+import { buildSchema } from '@/utils/build-schema.ts'
+import { missingRequiredConditionalFields } from '@/utils/conditional-fields.ts'
 
 const { t } = useI18n()
 const { config, dataset, accessKey } = useConfig()
@@ -162,71 +230,3 @@ async function onSubmit () {
   firstError?.focus()
 }
 </script>
-
-<template>
-  <div>
-    <div
-      v-if="schemaLoading"
-      class="d-flex justify-center align-center py-16"
-    >
-      <v-progress-circular
-        :size="60"
-        :width="5"
-        color="primary"
-        indeterminate
-      />
-    </div>
-    <v-alert
-      v-else-if="submitted"
-      type="success"
-      class="my-4"
-      :text="config.submitMessage || t('submitted')"
-    />
-    <template v-else-if="schema">
-      <v-form ref="formRef">
-        <!-- hide-details auto: no empty message row reserved under every field, errors still show -->
-        <v-defaults-provider :defaults="{ global: { variant: config.variant, hideDetails: 'auto' } }">
-          <vjsf
-            :key="schemaKey"
-            v-model="data"
-            :schema="schema"
-            :options="options"
-            @update:state="(state: { applyDebouncedInput: () => void }) => statefulLayout = state"
-          />
-        </v-defaults-provider>
-      </v-form>
-      <!-- mousedown.prevent: the field keeps the focus until the click. Its blur would apply the
-           pending input and remove its error message, the button would move up under the pointer
-           and the click would be lost. onSubmit applies the pending input itself. -->
-      <div class="d-flex justify-center mt-4">
-        <v-btn
-          color="primary"
-          variant="elevated"
-          :loading="submitting || (accessKey !== null && !tokenReady)"
-          :disabled="submitting || (accessKey !== null && !tokenReady)"
-          @mousedown.prevent
-          @click="onSubmit"
-        >
-          {{ t('submit') }}
-        </v-btn>
-      </div>
-    </template>
-  </div>
-</template>
-
-<i18n lang="yaml">
-fr:
-  submit: Envoyer
-  submitted: Merci, votre réponse a bien été enregistrée !
-  submitError: Erreur lors de l'envoi de la réponse
-  loadError: Erreur lors du chargement du formulaire
-  requiredField: Le champ « {field} » est obligatoire.
-  requiredFields: "Les champs obligatoires sont : {fields}."
-en:
-  submit: Send
-  submitted: Thank you, your answer has been recorded!
-  submitError: Error while sending the answer
-  loadError: Error while loading the form
-  requiredField: The field "{field}" is required.
-  requiredFields: "Required fields: {fields}."
-</i18n>

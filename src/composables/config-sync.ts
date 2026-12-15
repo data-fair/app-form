@@ -1,7 +1,7 @@
-import type { AppConfig } from '@/types'
+import type { AppConfig } from '@/types.ts'
 import { onMounted, onUnmounted, toRaw } from 'vue'
-import { useConfig } from './config'
-import { setByPath } from '@/utils/set-by-path'
+import { useConfig } from './config.ts'
+import { setByPath } from '@/utils/set-by-path.ts'
 
 interface SetConfigContent {
   configuration?: Record<string, unknown>

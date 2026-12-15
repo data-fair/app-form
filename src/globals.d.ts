@@ -11,10 +11,9 @@ declare global {
     }
     // set by _public.js, read by the session instead of the deprecated fetch
     __PUBLIC_SITE_INFO?: FullSiteInfo
-    iFrameResizer?: { heightCalculationMethod: string }
-    /** Options lues par le shim v-iframe-compat injecté par DataFair (df:sync-state). */
+    /** Options read by the v-iframe-compat shim that data-fair injects (df:sync-state). */
     vIframeOptions?: { reactiveParams: unknown }
-    /** Fonction injectée par le service de capture DataFair. Résout vers `animate` (true = mode gif). */
+    /** Injected by the capture service. Resolves to `animate` (true = gif mode). */
     triggerCapture?: (animationSupported?: boolean) => Promise<boolean>
   }
 }

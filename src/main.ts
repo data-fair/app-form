@@ -4,12 +4,11 @@ import { createVuetify } from 'vuetify'
 import { vuetifySessionOptions } from '@data-fair/lib-vuetify'
 import { createSession } from '@data-fair/lib-vue/session.js'
 import { createUiNotif } from '@data-fair/lib-vue/ui-notif.js'
-import { createLocaleDayjs } from '@data-fair/lib-vue/locale-dayjs.js'
 import { createI18n } from 'vue-i18n'
 import { aliases, mdi } from 'vuetify/iconsets/mdi-svg'
 import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
 import App from './App.vue'
-import { createConfig } from '@/composables/config'
+import { createConfig } from '@/composables/config.ts'
 
 // Expose reactiveSearchParams to the v-iframe-compat shim injected by DataFair
 // to avoid full page reloads when the app is itself embedded in a parent d-frame
@@ -27,7 +26,6 @@ async function init () {
   // (a language change reloads the document)
   const i18n = createI18n({ legacy: false, locale: session.lang.value, fallbackLocale: 'en' })
   const app = createApp(App)
-  app.use(createLocaleDayjs(session.lang.value))
   const vuetifyOptions = vuetifySessionOptions(session)
   app.use(createVuetify({
     ...vuetifyOptions,

@@ -1,16 +1,13 @@
 import type { App, Ref, ComputedRef } from 'vue'
 import type { Application } from '@data-fair/lib-common-types/application/index.js'
-import type { AppConfig, DatasetConfig } from '@/types'
-import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
+import type { AppConfig, DatasetConfig } from '@/types.ts'
 import { computed, inject, ref } from 'vue'
-import createDFrameAdapter from '@data-fair/frame/lib/vue-reactive/state-change-adapter.js'
 
 export interface ConfigState {
   application: Application & { href: string }
   config: Ref<AppConfig>
   dataset: Ref<DatasetConfig | undefined>
   directoryUrl: ComputedRef<string>
-  dFrameAdapter: ReturnType<typeof createDFrameAdapter>
   accessKey: Ref<string | null>
 }
 
@@ -26,8 +23,6 @@ export function createConfig () {
 
   const directoryUrl = computed<string>(() => '/simple-directory')
 
-  const dFrameAdapter = createDFrameAdapter(reactiveSearchParams)
-
   return {
     install (app: App) {
       app.provide('data-fair-app-config', {
@@ -35,7 +30,6 @@ export function createConfig () {
         config,
         dataset,
         directoryUrl,
-        dFrameAdapter,
         accessKey
       } as ConfigState)
     }

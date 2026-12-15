@@ -1,4 +1,4 @@
-import type { ConditionalField } from '@/types'
+import type { ConditionalField } from '@/types.ts'
 
 /** Filled: neither absent, null, an empty string, nor an empty list. 0 and false are valid. */
 export function isFilled (value: unknown): boolean {
