@@ -75,8 +75,21 @@ async function mockSimpleDirectory (page: Page) {
   }))
 }
 
+/** Messages the application reported to data-fair (POST {href}/error) since the page loaded. */
+export function collectReports (page: Page): string[] {
+  const reports: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/v1/applications/test-form/error')) {
+      reports.push((request.postDataJSON() as { message: string }).message)
+    }
+  })
+  return reports
+}
+
 export async function gotoApp (page: Page, application: unknown) {
   await mockSimpleDirectory(page)
+  // the application reports what keeps it from rendering, in every mode
+  await page.route('**/api/v1/applications/test-form/error', route => route.fulfill({ status: 204 }))
   await page.addInitScript((app) => {
     Object.defineProperty(window, 'APPLICATION', {
       value: app,

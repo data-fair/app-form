@@ -17,6 +17,10 @@
       type="success"
       class="my-4"
     />
+    <df-application-error
+      v-else-if="schemaError?.status === 404"
+      kind="datasetNotFound"
+    />
     <df-layout-fetch-error
       v-else-if="schemaError"
       :error="schemaError"
@@ -116,6 +120,7 @@ import Vjsf from '@koumoul/vjsf'
 import { v2compat } from '@koumoul/vjsf/compat/v2'
 import { ofetch } from 'ofetch'
 import { useI18n } from 'vue-i18n'
+import DfApplicationError from '@data-fair/lib-vuetify/application-error.vue'
 import { useFetch } from '@data-fair/lib-vue/fetch.js'
 import { useUiNotif } from '@data-fair/lib-vue/ui-notif.js'
 import { useAsyncAction } from '@data-fair/lib-vue/async-action.js'

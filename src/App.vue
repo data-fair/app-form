@@ -5,11 +5,10 @@
         class="pa-2"
         data-iframe-height
       >
-        <v-empty-state
+        <df-application-error
           v-if="!dataset"
-          :icon="mdiDatabaseOff"
-          :title="t('incompleteTitle')"
-          :text="t('incompleteText')"
+          :detail="t('incompleteText')"
+          kind="incompleteConfig"
         />
         <suspense v-else>
           <df-form :key="dataset.href" />
@@ -32,18 +31,16 @@
 
 <i18n lang="yaml">
 en:
-  incompleteTitle: Incomplete configuration
-  incompleteText: Please select a dataset in the application configuration.
+  incompleteText: Select a dataset in the configuration of the application.
 fr:
-  incompleteTitle: Configuration incomplète
-  incompleteText: Veuillez sélectionner un jeu de données dans la configuration de l'application.
+  incompleteText: Sélectionnez un jeu de données dans la configuration de l'application.
 </i18n>
 
 <script setup lang="ts">
 import { defineAsyncComponent, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DfApplicationError from '@data-fair/lib-vuetify/application-error.vue'
 import DfUiNotif from '@data-fair/lib-vuetify/ui-notif.vue'
-import { mdiDatabaseOff } from '@mdi/js'
 import { useConfig } from '@/composables/config.ts'
 import { useConfigSync } from '@/composables/config-sync.ts'
 
